@@ -86,13 +86,21 @@ public class MainMenu extends Screen {
             g.drawTextWithShadow(textRenderer, THEMES[i],
                     tabX(i) + (44 - textRenderer.getWidth(THEMES[i])) / 2, 12, i == theme ? ACCENTS[i] : 0xFFFFFFFF);
         }
-        g.drawTextWithShadow(textRenderer, "Rinozuxion Client 0.2.0 / Fabric 1.21.11", bx(), height - 12, 0xFFDDDDDD);
+        g.fill(width - 100, 28, width - 8, 44, 0xB0000000);
+        g.drawTextWithShadow(textRenderer, "VANILLA MENU", width - 54 - textRenderer.getWidth("VANILLA MENU") / 2, 32,
+                mx >= width - 100 && mx < width - 8 && my >= 28 && my < 44 ? ACCENTS[theme] : 0xFFFFFFFF);
+        g.drawTextWithShadow(textRenderer, "Rinozuxion Client 0.3.0 / Fabric 1.21.11", bx(), height - 12, 0xFFDDDDDD);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (click.button() != 0) return super.mouseClicked(click, doubled);
         double mx = click.x(), my = click.y();
+        if (mx >= width - 100 && mx < width - 8 && my >= 28 && my < 44) {
+            Settings.setVanillaMenu(true);
+            client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+            return true;
+        }
         for (int i = 0; i < THEMES.length; i++) {
             if (mx >= tabX(i) && mx < tabX(i) + 44 && my >= 8 && my < 24) {
                 theme = i;

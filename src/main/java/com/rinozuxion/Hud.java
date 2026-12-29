@@ -10,68 +10,185 @@ import java.util.ArrayDeque;
 
 public final class Hud {
     static final int PANEL = 0xB0081A1F, ACCENT = 0xFF2FE0C2, GOLD = 0xFFF2C14E, WHITE = 0xFFFFFFFF;
-    private static final ArrayDeque<Long> clicks = new ArrayDeque<>();
-    private static boolean wasDown;
+    static final String[] ELEMENTS = {"FPS", "CPS", "Ping", "Coordinates", "Reach Display", "Keystrokes", "Armor Status", "Toggle Sprint"};
+    private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    private static final ArrayDeque<Long> left = new ArrayDeque<>(), right = new ArrayDeque<>();
+    private static boolean leftDown, rightDown;
 
     public static void render(DrawContext g, RenderTickCounter counter) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.options.hudHidden) return;
 
         long now = System.currentTimeMillis();
-        boolean down = mc.options.attackKey.isPressed();
-        if (down && !wasDown) clicks.add(now);
-        wasDown = down;
-        while (!clicks.isEmpty() && now - clicks.peekFirst() > 1000) clicks.removeFirst();
+        boolean l = mc.options.attackKey.isPressed(), r = mc.options.useKey.isPressed();
+        if (l && !leftDown) left.add(now);
+        if (r && !rightDown) right.add(now);
+        leftDown = l;
+        rightDown = r;
+        while (!left.isEmpty() && now - left.peekFirst() > 1000) left.removeFirst();
+        while (!right.isEmpty() && now - right.peekFirst() > 1000) right.removeFirst();
 
-        int y = 6;
-        if (Modules.on("FPS")) y = chip(g, mc, "FPS", "" + mc.getCurrentFps(), y);
-        if (Modules.on("CPS")) y = chip(g, mc, "CPS", "" + clicks.size(), y);
-        if (Modules.on("Ping") && mc.getNetworkHandler() != null) {
-            var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-            if (entry != null) y = chip(g, mc, "PING", entry.getLatency() + " ms", y);
+        if (mc.currentScreen instanceof HudEditor) return;
+        for (String name : ELEMENTS) {
+            float a = Anim.to("hud:" + name, Modules.on(name) && live(mc, name) ? 1 : 0);
+            if (a < 0.03f) continue;
+            int[] size = size(mc, name);
+            int[] p = HudLayout.position(name, g.getScaledWindowWidth(), g.getScaledWindowHeight(), size[0], size[1]);
+            // Grow and fade from the middle while turning on or off.
+            float grow = 0.6f + 0.4f * a;
+            paint(g, mc, name, p[0] + size[0] * (1 - grow) / 2, p[1] + size[1] * (1 - grow) / 2, grow, a, false);
         }
-        if (Modules.on("Coordinates"))
-            y = chip(g, mc, "XYZ", String.format("%.0f %.0f %.0f", mc.player.getX(), mc.player.getY(), mc.player.getZ()), y);
-        if (Modules.on("Reach Display") && now - Rinozuxion.lastHit < 3000)
-            y = chip(g, mc, "REACH", String.format("%.2f", Rinozuxion.lastReach), y);
+    }
 
-        if (Modules.on("Keystrokes")) {
-            var o = mc.options;
-            int x = 6, top = y + 4;
-            key(g, mc, o.forwardKey, "W", x + 22, top, 20);
-            key(g, mc, o.leftKey, "A", x, top + 22, 20);
-            key(g, mc, o.backKey, "S", x + 22, top + 22, 20);
-            key(g, mc, o.rightKey, "D", x + 44, top + 22, 20);
-            key(g, mc, o.jumpKey, "SPACE", x, top + 44, 64);
+    private static boolean live(MinecraftClient mc, String name) {
+        if (name.equals("Reach Display")) {
+            String stay = Settings.get(name, "stay");
+            if (stay.equals("Always")) return true;
+            return System.currentTimeMillis() - Rinozuxion.lastHit < (stay.equals("5s") ? 5000 : 3000);
         }
+        if (name.equals("Ping")) return ping(mc) >= 0;
+        return true;
+    }
 
-        if (Modules.on("Armor Status")) {
-            int x = g.getScaledWindowWidth() - 46, ay = g.getScaledWindowHeight() / 2 - 40;
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-                ItemStack s = mc.player.getEquippedStack(slot);
-                if (s.isEmpty()) continue;
-                g.fill(x - 2, ay - 1, x + 42, ay + 17, PANEL);
-                g.drawItem(s, x, ay);
-                if (s.isDamageable())
-                    g.drawTextWithShadow(mc.textRenderer, "" + (s.getMaxDamage() - s.getDamage()), x + 19, ay + 4, WHITE);
-                ay += 20;
+    private static int ping(MinecraftClient mc) {
+        if (mc.getNetworkHandler() == null) return -1;
+        var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+        return entry == null ? -1 : entry.getLatency();
+    }
+
+    private static String label(String name) {
+        if (!Settings.is(name, "label")) return "";
+        return switch (name) {
+            case "Coordinates" -> "XYZ";
+            case "Reach Display" -> "REACH";
+            case "Ping" -> "PING";
+            case "Toggle Sprint" -> "SPRINT";
+            default -> name;
+        };
+    }
+
+    private static String value(MinecraftClient mc, String name) {
+        return switch (name) {
+            case "FPS" -> "" + mc.getCurrentFps();
+            case "CPS" -> Settings.is(name, "right") ? left.size() + " | " + right.size() : "" + left.size();
+            case "Ping" -> Math.max(0, ping(mc)) + " ms";
+            case "Coordinates" -> String.format("%.0f %.0f %.0f", mc.player.getX(), mc.player.getY(), mc.player.getZ())
+                    + (Settings.is(name, "facing") ? " " + mc.player.getHorizontalFacing().name() : "");
+            case "Toggle Sprint" -> mc.player.isSprinting() ? "RUNNING" : "READY";
+            default -> String.format("%." + Settings.get(name, "decimals") + "f", Rinozuxion.lastReach);
+        };
+    }
+
+    private static float scale(String name) {
+        return Integer.parseInt(Settings.get(name, "size").replace("%", "")) / 100f;
+    }
+
+    private static int[] baseSize(MinecraftClient mc, String name) {
+        if (name.equals("Keystrokes")) {
+            int h = 42;
+            if (Settings.is(name, "mouse")) h += 22;
+            if (Settings.is(name, "space")) h += 22;
+            return new int[]{64, h};
+        }
+        if (name.equals("Armor Status"))
+            return Settings.get(name, "layout").equals("Horizontal") ? new int[]{194, 18} : new int[]{48, 78};
+        String label = label(name);
+        int lw = label.isEmpty() ? 0 : mc.textRenderer.getWidth(label) + 6;
+        return new int[]{lw + mc.textRenderer.getWidth(value(mc, name)) + 12, 14};
+    }
+
+    static int[] size(MinecraftClient mc, String name) {
+        int[] s = baseSize(mc, name);
+        float k = scale(name);
+        return new int[]{Math.round(s[0] * k), Math.round(s[1] * k)};
+    }
+
+    static void draw(DrawContext g, MinecraftClient mc, String name, int x, int y, boolean preview) {
+        paint(g, mc, name, x, y, 1, 1, preview);
+    }
+
+    private static int fade(int color, float a) {
+        return (Math.round((color >>> 24) * a) << 24) | (color & 0xFFFFFF);
+    }
+
+    private record Style(int text, int accent, int bg, boolean shadow) {}
+
+    private static void paint(DrawContext g, MinecraftClient mc, String name, float x, float y, float grow, float a, boolean preview) {
+        int bgAlpha = Integer.parseInt(Settings.get(name, "bg").replace("%", "")) * 255 / 100;
+        Style st = new Style(fade(Settings.color(Settings.get(name, "text")), a),
+                fade(Settings.color(Settings.get(name, "accent")), a),
+                fade((bgAlpha << 24) | 0x081A1F, a), Settings.is(name, "shadow"));
+        float k = scale(name) * grow;
+        g.getMatrices().pushMatrix();
+        g.getMatrices().translate(x, y);
+        g.getMatrices().scale(k, k);
+        if (name.equals("Keystrokes")) keys(g, mc, name, st);
+        else if (name.equals("Armor Status")) armor(g, mc, name, st, preview);
+        else chip(g, mc, name, st, a);
+        g.getMatrices().popMatrix();
+    }
+
+    private static void text(DrawContext g, MinecraftClient mc, String s, int x, int y, int color, boolean shadow) {
+        g.drawText(mc.textRenderer, s, x, y, color, shadow);
+    }
+
+    private static void chip(DrawContext g, MinecraftClient mc, String name, Style st, float a) {
+        int w = baseSize(mc, name)[0];
+        g.fill(0, 0, w, 14, st.bg());
+        g.fill(0, 0, 2, 14, st.accent());
+        String label = label(name);
+        int x = 6;
+        if (!label.isEmpty()) {
+            text(g, mc, label, x, 3, st.accent(), st.shadow());
+            x += mc.textRenderer.getWidth(label) + 6;
+        }
+        int color = st.text();
+        if (Settings.is(name, "smart")) {
+            int v = name.equals("FPS") ? mc.getCurrentFps() : ping(mc);
+            boolean good = name.equals("FPS") ? v >= 60 : v <= 80;
+            boolean okay = name.equals("FPS") ? v >= 30 : v <= 180;
+            color = fade(good ? 0xFF55FF55 : okay ? 0xFFFFD24D : 0xFFFF5555, a);
+        }
+        text(g, mc, value(mc, name), x, 3, color, st.shadow());
+    }
+
+    private static void keys(DrawContext g, MinecraftClient mc, String name, Style st) {
+        var o = mc.options;
+        key(g, mc, o.forwardKey, "W", 22, 0, 20, st);
+        key(g, mc, o.leftKey, "A", 0, 22, 20, st);
+        key(g, mc, o.backKey, "S", 22, 22, 20, st);
+        key(g, mc, o.rightKey, "D", 44, 22, 20, st);
+        int y = 44;
+        if (Settings.is(name, "mouse")) {
+            key(g, mc, o.attackKey, "LMB", 0, y, 31, st);
+            key(g, mc, o.useKey, "RMB", 33, y, 31, st);
+            y += 22;
+        }
+        if (Settings.is(name, "space")) key(g, mc, o.jumpKey, "SPACE", 0, y, 64, st);
+    }
+
+    private static void key(DrawContext g, MinecraftClient mc, KeyBinding k, String s, int x, int y, int w, Style st) {
+        g.fill(x, y, x + w, y + 20, k.isPressed() ? st.accent() : st.bg());
+        text(g, mc, s, x + (w - mc.textRenderer.getWidth(s)) / 2, y + 6, st.text(), st.shadow());
+    }
+
+    private static void armor(DrawContext g, MinecraftClient mc, String name, Style st, boolean preview) {
+        boolean flat = Settings.get(name, "layout").equals("Horizontal");
+        String mode = Settings.get(name, "durability");
+        int n = 0;
+        for (EquipmentSlot slot : ARMOR) {
+            ItemStack s = mc.player.getEquippedStack(slot);
+            if (s.isEmpty() && !preview) continue;
+            int x = flat ? n * 49 : 0, y = flat ? 0 : n * 20;
+            g.fill(x, y, x + 47, y + 18, st.bg());
+            g.fill(x, y, x + 1, y + 18, st.accent());
+            g.drawItem(s, x + 3, y + 1);
+            if (s.isDamageable() && !mode.equals("Off")) {
+                int hp = s.getMaxDamage() - s.getDamage();
+                String v = mode.equals("Percent") ? hp * 100 / s.getMaxDamage() + "%" : "" + hp;
+                text(g, mc, v, x + 21, y + 5, st.text(), st.shadow());
             }
+            n++;
         }
-    }
-
-    private static int chip(DrawContext g, MinecraftClient mc, String label, String value, int y) {
-        int lw = mc.textRenderer.getWidth(label);
-        int w = lw + mc.textRenderer.getWidth(value) + 18;
-        g.fill(6, y, 6 + w, y + 14, PANEL);
-        g.fill(6, y, 8, y + 14, ACCENT);
-        g.drawTextWithShadow(mc.textRenderer, label, 12, y + 3, ACCENT);
-        g.drawTextWithShadow(mc.textRenderer, value, 18 + lw, y + 3, WHITE);
-        return y + 16;
-    }
-
-    private static void key(DrawContext g, MinecraftClient mc, KeyBinding k, String text, int x, int y, int w) {
-        g.fill(x, y, x + w, y + 20, k.isPressed() ? ACCENT : PANEL);
-        g.drawTextWithShadow(mc.textRenderer, text, x + (w - mc.textRenderer.getWidth(text)) / 2, y + 6,
-                k.isPressed() ? GOLD : WHITE);
     }
 }

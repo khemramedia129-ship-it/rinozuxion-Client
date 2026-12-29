@@ -6,6 +6,10 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.ActionResult;
@@ -42,9 +46,17 @@ public class Rinozuxion implements ClientModInitializer {
             return ActionResult.PASS;
         });
 
+        // A way back from the vanilla title screen.
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof TitleScreen && Settings.vanillaMenu()) {
+                Screens.getButtons(screen).add(ButtonWidget.builder(Text.literal("Rinozuxion Menu"),
+                        b -> Settings.setVanillaMenu(false)).dimensions(w - 108, 8, 100, 20).build());
+            }
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menu.wasPressed()) client.setScreen(new ModuleScreen(null));
-            if (client.currentScreen instanceof TitleScreen && client.getOverlay() == null) {
+            if (client.currentScreen instanceof TitleScreen && client.getOverlay() == null && !Settings.vanillaMenu()) {
                 client.setScreen(new MainMenu());
             }
             if (Modules.on("Toggle Sprint") && client.player != null && client.options.forwardKey.isPressed()) {

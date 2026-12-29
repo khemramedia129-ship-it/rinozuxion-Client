@@ -3,6 +3,7 @@ package com.rinozuxion;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.text.Text;
 import java.util.List;
 import java.util.Map;
@@ -60,30 +61,53 @@ public class ModuleScreen extends Screen {
             g.fill(cx, cy, cx + 3, cy + 32, on ? Hud.ACCENT : 0xFF53636A);
             g.drawTextWithShadow(textRenderer, name, cx + 9, cy + 6, Hud.WHITE);
             g.drawTextWithShadow(textRenderer,
-                    textRenderer.trimToWidth(INFO.getOrDefault(name, ""), cw - 38), cx + 9, cy + 19, 0xFF8FA6AD);
+                    textRenderer.trimToWidth(INFO.getOrDefault(name, ""), cw - 56), cx + 9, cy + 19, 0xFF8FA6AD);
             // On/off switch
-            int sx = cx + cw - 26, sy = cy + 11;
+            int sx = cx + cw - 26, sy = cy + 5;
             g.fill(sx, sy, sx + 20, sy + 10, on ? 0xFF1C8F7C : 0xFF3A454A);
-            int knob = on ? sx + 11 : sx + 1;
+            int knob = sx + 1 + Math.round(10 * Anim.to("switch:" + name, on ? 1 : 0));
             g.fill(knob, sy + 1, knob + 8, sy + 9, Hud.WHITE);
+            sy = cy + 19;
+            g.drawTextWithShadow(textRenderer, "EDIT", cx + cw - 28, sy + 2,
+                    inside(mx, my, cx + cw - 32, cy + 19, 32, 13) ? Hud.GOLD : 0xFF8FA6AD);
+            sy = cy + 4;
         }
 
-        int dx = width / 2 - 50;
-        g.fill(dx, doneY(), dx + 100, doneY() + 18, inside(mx, my, dx, doneY(), 100, 18) ? 0xFF2FB39C : 0xFF1C8F7C);
-        g.drawTextWithShadow(textRenderer, "DONE", width / 2 - textRenderer.getWidth("DONE") / 2, doneY() + 5, Hud.WHITE);
+        footerButton(g, "EDIT HUD", 0, mx, my);
+        footerButton(g, Settings.vanillaMenu() ? "MENU: VANILLA" : "MENU: CLIENT", 1, mx, my);
+        footerButton(g, "DONE", 2, mx, my);
+    }
+
+    private int footerX(int i) { return width / 2 - 140 + i * 95; }
+
+    private void footerButton(DrawContext g, String s, int i, int mx, int my) {
+        int x = footerX(i);
+        g.fill(x, doneY(), x + 90, doneY() + 18, inside(mx, my, x, doneY(), 90, 18) ? 0xFF2FB39C : 0xFF1C8F7C);
+        g.drawTextWithShadow(textRenderer, s, x + 45 - textRenderer.getWidth(s) / 2, doneY() + 5, Hud.WHITE);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        if (click.button() != 0) return super.mouseClicked(click, doubled);
         double mx = click.x(), my = click.y();
         for (int i = 0; i < names().size(); i++) {
-            if (inside(mx, my, cardX(i), cardY(i), cardW(), 32)) {
-                Modules.toggle(names().get(i));
-                return true;
-            }
+            int cx = cardX(i), cy = cardY(i), cw = cardW();
+            if (!inside(mx, my, cx, cy, cw, 32)) continue;
+            if (click.button() == 1 || inside(mx, my, cx + cw - 32, cy + 19, 32, 13))
+                client.setScreen(new ModuleSettings(this, names().get(i)));
+            else Modules.toggle(names().get(i));
+            return true;
         }
-        if (inside(mx, my, width / 2 - 50, doneY(), 100, 18)) {
+        if (inside(mx, my, footerX(0), doneY(), 90, 18)) {
+            if (client.player != null) client.setScreen(new HudEditor(this));
+            return true;
+        }
+        if (inside(mx, my, footerX(1), doneY(), 90, 18)) {
+            Settings.setVanillaMenu(!Settings.vanillaMenu());
+            // Outside a world, show the chosen menu right away.
+            if (client.player == null) client.setScreen(new TitleScreen());
+            return true;
+        }
+        if (inside(mx, my, footerX(2), doneY(), 90, 18)) {
             close();
             return true;
         }
