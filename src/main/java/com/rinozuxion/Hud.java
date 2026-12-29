@@ -10,7 +10,11 @@ import java.util.ArrayDeque;
 
 public final class Hud {
     static final int PANEL = 0xB0081A1F, ACCENT = 0xFF2FE0C2, GOLD = 0xFFF2C14E, WHITE = 0xFFFFFFFF;
-    static final String[] ELEMENTS = {"FPS", "CPS", "Ping", "Coordinates", "Reach Display", "Keystrokes", "Armor Status", "Toggle Sprint"};
+    static final String[] ELEMENTS = {"FPS", "CPS", "Ping", "Coordinates", "Reach Display", "Keystrokes", "Armor Status", "Toggle Sprint",
+            "Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter", "Session Time", "Held Item", "Combo", "Potion HUD"};
+    static double speed;
+    static int combo;
+    private static final long START = System.currentTimeMillis();
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final ArrayDeque<Long> left = new ArrayDeque<>(), right = new ArrayDeque<>();
     private static boolean leftDown, rightDown;
@@ -63,6 +67,11 @@ public final class Hud {
             case "Reach Display" -> "REACH";
             case "Ping" -> "PING";
             case "Toggle Sprint" -> "SPRINT";
+            case "Memory" -> "RAM";
+            case "Direction" -> "FACING";
+            case "Day Counter" -> "DAY";
+            case "Session Time" -> "PLAYED";
+            case "Held Item" -> "HELD";
             default -> name;
         };
     }
@@ -75,6 +84,25 @@ public final class Hud {
             case "Coordinates" -> String.format("%.0f %.0f %.0f", mc.player.getX(), mc.player.getY(), mc.player.getZ())
                     + (Settings.is(name, "facing") ? " " + mc.player.getHorizontalFacing().name() : "");
             case "Toggle Sprint" -> mc.player.isSprinting() ? "RUNNING" : "READY";
+            case "Clock" -> java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            case "Memory" -> {
+                Runtime rt = Runtime.getRuntime();
+                yield (rt.totalMemory() - rt.freeMemory()) * 100 / rt.maxMemory() + "%";
+            }
+            case "Speed" -> String.format("%.1f b/s", speed);
+            case "Direction" -> mc.player.getHorizontalFacing().name();
+            case "Biome" -> mc.world.getBiome(mc.player.getBlockPos()).getKey()
+                    .map(k -> k.getValue().getPath().replace('_', ' ')).orElse("unknown");
+            case "Day Counter" -> "" + mc.world.getTimeOfDay() / 24000;
+            case "Session Time" -> {
+                long s = (System.currentTimeMillis() - START) / 1000;
+                yield String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
+            }
+            case "Held Item" -> {
+                ItemStack held = mc.player.getMainHandStack();
+                yield held.isEmpty() ? "-" : held.getName().getString() + " x" + mc.player.getInventory().count(held.getItem());
+            }
+            case "Combo" -> "" + combo;
             default -> String.format("%." + Settings.get(name, "decimals") + "f", Rinozuxion.lastReach);
         };
     }
@@ -92,6 +120,12 @@ public final class Hud {
         }
         if (name.equals("Armor Status"))
             return Settings.get(name, "layout").equals("Horizontal") ? new int[]{194, 18} : new int[]{48, 78};
+        if (name.equals("Potion HUD")) {
+            var lines = potions(mc);
+            int w = 80;
+            for (String s : lines) w = Math.max(w, mc.textRenderer.getWidth(s) + 12);
+            return new int[]{w, lines.size() * 12 + 4};
+        }
         String label = label(name);
         int lw = label.isEmpty() ? 0 : mc.textRenderer.getWidth(label) + 6;
         return new int[]{lw + mc.textRenderer.getWidth(value(mc, name)) + 12, 14};
@@ -124,8 +158,26 @@ public final class Hud {
         g.getMatrices().scale(k, k);
         if (name.equals("Keystrokes")) keys(g, mc, name, st);
         else if (name.equals("Armor Status")) armor(g, mc, name, st, preview);
+        else if (name.equals("Potion HUD")) {
+            var lines = potions(mc);
+            int[] s = baseSize(mc, name);
+            g.fill(0, 0, s[0], s[1], st.bg());
+            g.fill(0, 0, 2, s[1], st.accent());
+            for (int i = 0; i < lines.size(); i++) text(g, mc, lines.get(i), 6, 4 + i * 12, st.text(), st.shadow());
+        }
         else chip(g, mc, name, st, a);
         g.getMatrices().popMatrix();
+    }
+
+    private static java.util.List<String> potions(MinecraftClient mc) {
+        var lines = new java.util.ArrayList<String>();
+        for (var e : mc.player.getStatusEffects()) {
+            int s = e.getDuration() / 20;
+            lines.add(e.getEffectType().value().getName().getString() + " " + (e.getAmplifier() + 1) + "  "
+                    + (e.isInfinite() ? "--" : String.format("%d:%02d", s / 60, s % 60)));
+        }
+        if (lines.isEmpty()) lines.add("No effects");
+        return lines;
     }
 
     private static void text(DrawContext g, MinecraftClient mc, String s, int x, int y, int color, boolean shadow) {

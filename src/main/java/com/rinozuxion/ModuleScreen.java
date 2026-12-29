@@ -4,112 +4,229 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 import java.util.List;
 import java.util.Map;
 
 public class ModuleScreen extends Screen {
-    private static final Map<String, String> INFO = Map.of(
-            "FPS", "Frames per second",
-            "CPS", "Clicks per second",
-            "Ping", "Server delay",
-            "Coordinates", "Your position",
-            "Reach Display", "Last hit distance",
-            "Keystrokes", "WASD and space",
-            "Armor Status", "Armor durability",
-            "Toggle Sprint", "Sprint when walking");
+    private static final String[] TABS = {"ALL", "PVP", "PLAYER", "INFO", "FAVORITES"};
+    private static final List<String> PVP = List.of("CPS", "Reach Display", "Keystrokes", "Armor Status", "Combo", "Potion HUD");
+    private static final List<String> PLAYER = List.of("Coordinates", "Toggle Sprint", "Speed", "Direction", "Biome", "Held Item");
+    private static final Map<String, Item> ICONS = Map.ofEntries(
+            Map.entry("FPS", Items.SPYGLASS), Map.entry("CPS", Items.STONE_BUTTON), Map.entry("Ping", Items.ENDER_PEARL),
+            Map.entry("Coordinates", Items.FILLED_MAP), Map.entry("Reach Display", Items.FISHING_ROD),
+            Map.entry("Keystrokes", Items.OAK_BUTTON), Map.entry("Armor Status", Items.DIAMOND_CHESTPLATE),
+            Map.entry("Toggle Sprint", Items.LEATHER_BOOTS), Map.entry("Clock", Items.CLOCK),
+            Map.entry("Memory", Items.REDSTONE), Map.entry("Speed", Items.SUGAR), Map.entry("Direction", Items.COMPASS),
+            Map.entry("Biome", Items.GRASS_BLOCK), Map.entry("Day Counter", Items.SUNFLOWER),
+            Map.entry("Session Time", Items.REPEATER), Map.entry("Held Item", Items.BUNDLE),
+            Map.entry("Combo", Items.IRON_SWORD), Map.entry("Potion HUD", Items.POTION));
+    static final int BLUE = 0xFF0A6FBE, BRIGHT = 0xFF0C9BFF, DARK = 0xFF101217, BODY = 0xF5272A30, GREY = 0xFF9AA3AD;
+
     private final Screen parent;
+    private final long opened = System.currentTimeMillis();
+    private boolean cosmetics;
+    private int tab, scroll;
+    private String query = "";
+    private TextFieldWidget search;
 
     public ModuleScreen(Screen parent) {
         super(Text.literal("Rinozuxion Modules"));
         this.parent = parent;
     }
 
-    private List<String> names() { return List.copyOf(Modules.ALL.keySet()); }
-    private int panelW() { return Math.min(360, width - 16); }
-    private int panelH() { return 34 + (names().size() + 1) / 2 * 36 + 28; }
-    private int left() { return (width - panelW()) / 2; }
-    private int top() { return Math.max(2, (height - panelH()) / 2); }
-    private int cardW() { return (panelW() - 24) / 2; }
-    private int cardX(int i) { return left() + 8 + (i % 2) * (cardW() + 8); }
-    private int cardY(int i) { return top() + 34 + (i / 2) * 36; }
-    private int doneY() { return top() + panelH() - 24; }
+    private int pw() { return Math.min(440, width - 8); }
+    private int ph() { return Math.min(260, height - 8); }
+    private int px() { return (width - pw()) / 2; }
+    private int py() { return (height - ph()) / 2; }
+    private int mx0() { return px() + 82; }
+    private int mw() { return pw() - 82; }
+    private int gridY() { return py() + 48; }
+    private int gridH() { return ph() - 52; }
+    private int cardW() { return (mw() - 8 - 8) / 3; }
+
+    @Override
+    protected void init() {
+        search = new TextFieldWidget(textRenderer, px() + pw() - 118, py() + 11, 106, 12, Text.literal("Search"));
+        search.setDrawsBackground(false);
+        search.setPlaceholder(Text.literal("Search modules"));
+        search.setText(query);
+        search.setChangedListener(s -> { query = s; scroll = 0; });
+        search.visible = !cosmetics;
+        addDrawableChild(search);
+    }
+
+    private List<String> shown() {
+        return Modules.ALL.keySet().stream()
+                .filter(n -> n.toLowerCase().contains(query.toLowerCase()))
+                .filter(n -> switch (tab) {
+                    case 1 -> PVP.contains(n);
+                    case 2 -> PLAYER.contains(n);
+                    case 3 -> !PVP.contains(n) && !PLAYER.contains(n);
+                    case 4 -> favorite(n);
+                    default -> true;
+                }).toList();
+    }
+
+    private static boolean favorite(String name) { return Settings.value("fav." + name, "no").equals("yes"); }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    @Override
-    public void render(DrawContext g, int mx, int my, float delta) {
-        super.render(g, mx, my, delta);
-        int x = left(), y = top(), w = panelW(), h = panelH();
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
-        g.fill(x, y, x + w, y + h, 0xF0101A20);
-        g.fill(x, y, x + w, y + 26, 0xFF0B2A30);
-        g.fill(x, y + 26, x + w, y + 28, Hud.ACCENT);
-        g.drawTextWithShadow(textRenderer, "RINOZUXION", x + 10, y + 9, Hud.GOLD);
-        g.drawTextWithShadow(textRenderer, "MODULES", x + 14 + textRenderer.getWidth("RINOZUXION"), y + 9, Hud.WHITE);
-        String count = names().stream().filter(Modules::on).count() + "/" + names().size() + " on";
-        g.drawTextWithShadow(textRenderer, count, x + w - 10 - textRenderer.getWidth(count), y + 9, Hud.ACCENT);
-
-        for (int i = 0; i < names().size(); i++) {
-            String name = names().get(i);
-            boolean on = Modules.on(name);
-            int cx = cardX(i), cy = cardY(i), cw = cardW();
-            boolean hover = inside(mx, my, cx, cy, cw, 32);
-            g.fill(cx, cy, cx + cw, cy + 32, hover ? 0xFF244049 : 0xFF182830);
-            g.fill(cx, cy, cx + 3, cy + 32, on ? Hud.ACCENT : 0xFF53636A);
-            g.drawTextWithShadow(textRenderer, name, cx + 9, cy + 6, Hud.WHITE);
-            g.drawTextWithShadow(textRenderer,
-                    textRenderer.trimToWidth(INFO.getOrDefault(name, ""), cw - 56), cx + 9, cy + 19, 0xFF8FA6AD);
-            // On/off switch
-            int sx = cx + cw - 26, sy = cy + 5;
-            g.fill(sx, sy, sx + 20, sy + 10, on ? 0xFF1C8F7C : 0xFF3A454A);
-            int knob = sx + 1 + Math.round(10 * Anim.to("switch:" + name, on ? 1 : 0));
-            g.fill(knob, sy + 1, knob + 8, sy + 9, Hud.WHITE);
-            sy = cy + 19;
-            g.drawTextWithShadow(textRenderer, "EDIT", cx + cw - 28, sy + 2,
-                    inside(mx, my, cx + cw - 32, cy + 19, 32, 13) ? Hud.GOLD : 0xFF8FA6AD);
-            sy = cy + 4;
-        }
-
-        footerButton(g, "EDIT HUD", 0, mx, my);
-        footerButton(g, Settings.vanillaMenu() ? "MENU: VANILLA" : "MENU: CLIENT", 1, mx, my);
-        footerButton(g, "DONE", 2, mx, my);
+    static void round(DrawContext g, int x, int y, int w, int h, int color) {
+        g.fill(x + 3, y, x + w - 3, y + 1, color);
+        g.fill(x + 1, y + 1, x + w - 1, y + 3, color);
+        g.fill(x, y + 3, x + w, y + h - 3, color);
+        g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, color);
+        g.fill(x + 3, y + h - 1, x + w - 3, y + h, color);
     }
 
-    private int footerX(int i) { return width / 2 - 140 + i * 95; }
+    private void center(DrawContext g, String s, int cx, int y, int color) {
+        g.drawTextWithShadow(textRenderer, s, cx - textRenderer.getWidth(s) / 2, y, color);
+    }
 
-    private void footerButton(DrawContext g, String s, int i, int mx, int my) {
-        int x = footerX(i);
-        g.fill(x, doneY(), x + 90, doneY() + 18, inside(mx, my, x, doneY(), 90, 18) ? 0xFF2FB39C : 0xFF1C8F7C);
-        g.drawTextWithShadow(textRenderer, s, x + 45 - textRenderer.getWidth(s) / 2, doneY() + 5, Hud.WHITE);
+    @Override
+    public void render(DrawContext g, int mx, int my, float delta) {
+        float t = 1 - Math.min(1, (System.currentTimeMillis() - opened) / 200f);
+        g.getMatrices().pushMatrix();
+        g.getMatrices().translate(0, t * t * 30);
+
+        round(g, px(), py(), 76, ph(), DARK);
+        g.drawTextWithShadow(textRenderer, "X", px() + 12, py() + 10, GREY);
+        String[] side = {"Modules", "Cosmetics", Settings.vanillaMenu() ? "Vanilla menu" : "Client menu", "Edit HUD"};
+        for (int i = 0; i < side.length; i++) {
+            int y = sideY(i);
+            boolean active = i == (cosmetics ? 1 : 0);
+            if (active || inside(mx, my, px() + 4, y, 68, 20)) round(g, px() + 4, y, 68, 20, 0xFF1D2128);
+            if (active) g.fill(px() + 5, y + 4, px() + 7, y + 16, BRIGHT);
+            g.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(side[i], 64), px() + 10, y + 6, active ? Hud.WHITE : GREY);
+        }
+
+        round(g, mx0(), py(), mw(), ph(), BODY);
+        g.drawTextWithShadow(textRenderer, cosmetics ? "Cosmetics" : "Modules", mx0() + 10, py() + 7, Hud.WHITE);
+        g.drawTextWithShadow(textRenderer, "Rinozuxion Client", mx0() + 10, py() + 18, GREY);
+        if (cosmetics) renderCosmetics(g, mx, my);
+        else renderModules(g, mx, my);
+        super.render(g, mx, my, delta);
+        g.getMatrices().popMatrix();
+    }
+
+    private int sideY(int i) { return i == 3 ? py() + ph() - 26 : py() + 30 + i * 24; }
+    private int tabW() { return (mw() - 8) / TABS.length; }
+
+    private void renderModules(DrawContext g, int mx, int my) {
+        round(g, px() + pw() - 124, py() + 6, 118, 18, DARK);
+        round(g, mx0() + 4, py() + 29, mw() - 8, 16, DARK);
+        for (int i = 0; i < TABS.length; i++) {
+            int x = mx0() + 4 + i * tabW();
+            if (i == tab) round(g, x + 2, py() + 31, tabW() - 4, 12, 0xFF2C313A);
+            center(g, TABS[i], x + tabW() / 2, py() + 33, i == tab ? Hud.WHITE : GREY);
+        }
+        round(g, mx0() + 4, gridY(), mw() - 8, gridH(), DARK);
+        g.enableScissor(mx0() + 4, gridY() + 2, mx0() + mw() - 4, gridY() + gridH() - 2);
+        List<String> names = shown();
+        for (int i = 0; i < names.size(); i++) {
+            String n = names.get(i);
+            int x = cardX(i), y = cardY(i), w = cardW();
+            boolean on = Modules.on(n), hover = inside(mx, my, x, y, w, 68);
+            float a = Anim.to("card:" + n, on ? 1 : 0);
+            round(g, x, y, w, 68, on ? BLUE : hover ? 0xFF1D2128 : 0xFF15181E);
+            g.drawTextWithShadow(textRenderer, favorite(n) ? "♥" : "♡", x + 5, y + 5, favorite(n) ? 0xFFFF5C7A : Hud.WHITE);
+            g.drawTextWithShadow(textRenderer, "⚙", x + w - 12, y + 5, Hud.WHITE);
+            g.drawItem(new ItemStack(ICONS.get(n)), x + w / 2 - 8, y + 10 - (hover ? 2 : 0));
+            center(g, textRenderer.trimToWidth(n, w - 6), x + w / 2, y + 33, Hud.WHITE);
+            int bw = 46 + Math.round(8 * a);
+            round(g, x + (w - bw) / 2, y + 48, bw, 14, on ? BRIGHT : 0xFF262A32);
+            center(g, on ? "Enabled" : "Disabled", x + w / 2, y + 51, on ? Hud.WHITE : GREY);
+        }
+        if (names.isEmpty()) center(g, "Nothing here yet", mx0() + mw() / 2, gridY() + 20, GREY);
+        g.disableScissor();
+    }
+
+    private int cardX(int i) { return mx0() + 8 + (i % 3) * (cardW() + 4); }
+    private int cardY(int i) { return gridY() + 4 + (i / 3) * 72 - scroll; }
+    private int hatX(int i) { return mx0() + 8 + i * ((mw() - 12) / 4); }
+
+    private void renderCosmetics(DrawContext g, int mx, int my) {
+        Item[] icons = {Items.BARRIER, Items.LEATHER_HELMET, Items.BLACK_WOOL, Items.GOLDEN_HELMET};
+        int w = (mw() - 12) / 4 - 4;
+        for (int i = 0; i < Cosmetics.HATS.length; i++) {
+            boolean on = Settings.value("cos.hat", "None").equals(Cosmetics.HATS[i]);
+            round(g, hatX(i), py() + 34, w, 56, on ? BLUE : DARK);
+            g.drawItem(new ItemStack(icons[i]), hatX(i) + w / 2 - 8, py() + 44);
+            center(g, Cosmetics.HATS[i], hatX(i) + w / 2, py() + 70, Hud.WHITE);
+        }
+        g.drawTextWithShadow(textRenderer, "Hat color", mx0() + 10, py() + 100, Hud.WHITE);
+        for (int i = 0; i < Settings.COLORS.length; i++) {
+            boolean on = Settings.value("cos.color", "Red").equals(Settings.COLORS[i]);
+            int x = mx0() + 10 + i * 20;
+            if (on) round(g, x - 2, py() + 112, 20, 20, Hud.WHITE);
+            round(g, x, py() + 114, 16, 16, Settings.color(Settings.COLORS[i]));
+        }
+        g.drawTextWithShadow(textRenderer, "Press F5 in a world to see your hat.", mx0() + 10, py() + 142, GREY);
+        g.drawTextWithShadow(textRenderer, "Only you can see it.", mx0() + 10, py() + 154, GREY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        int max = Math.max(0, (shown().size() + 2) / 3 * 72 + 4 - gridH());
+        scroll = Math.clamp((long) (scroll - vertical * 24), 0, max);
+        return true;
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
-        for (int i = 0; i < names().size(); i++) {
-            int cx = cardX(i), cy = cardY(i), cw = cardW();
-            if (!inside(mx, my, cx, cy, cw, 32)) continue;
-            if (click.button() == 1 || inside(mx, my, cx + cw - 32, cy + 19, 32, 13))
-                client.setScreen(new ModuleSettings(this, names().get(i)));
-            else Modules.toggle(names().get(i));
+        if (inside(mx, my, px() + 6, py() + 4, 20, 20)) { close(); return true; }
+        for (int i = 0; i < 4; i++) {
+            if (!inside(mx, my, px() + 4, sideY(i), 68, 20)) continue;
+            if (i < 2) {
+                cosmetics = i == 1;
+                search.visible = !cosmetics;
+            } else if (i == 2) {
+                Settings.setVanillaMenu(!Settings.vanillaMenu());
+                if (client.player == null) client.setScreen(new TitleScreen());
+            } else if (client.player != null) {
+                client.setScreen(new HudEditor(this));
+            }
             return true;
         }
-        if (inside(mx, my, footerX(0), doneY(), 90, 18)) {
-            if (client.player != null) client.setScreen(new HudEditor(this));
-            return true;
+        if (cosmetics) {
+            for (int i = 0; i < Cosmetics.HATS.length; i++)
+                if (inside(mx, my, hatX(i), py() + 34, (mw() - 12) / 4 - 4, 56)) {
+                    Settings.put("cos.hat", Cosmetics.HATS[i]);
+                    return true;
+                }
+            for (int i = 0; i < Settings.COLORS.length; i++)
+                if (inside(mx, my, mx0() + 10 + i * 20, py() + 114, 16, 16)) {
+                    Settings.put("cos.color", Settings.COLORS[i]);
+                    return true;
+                }
+            return false;
         }
-        if (inside(mx, my, footerX(1), doneY(), 90, 18)) {
-            Settings.setVanillaMenu(!Settings.vanillaMenu());
-            // Outside a world, show the chosen menu right away.
-            if (client.player == null) client.setScreen(new TitleScreen());
-            return true;
-        }
-        if (inside(mx, my, footerX(2), doneY(), 90, 18)) {
-            close();
-            return true;
+        for (int i = 0; i < TABS.length; i++)
+            if (inside(mx, my, mx0() + 4 + i * tabW(), py() + 29, tabW(), 16)) {
+                tab = i;
+                scroll = 0;
+                return true;
+            }
+        if (inside(mx, my, mx0() + 4, gridY(), mw() - 8, gridH())) {
+            List<String> names = shown();
+            for (int i = 0; i < names.size(); i++) {
+                int x = cardX(i), y = cardY(i), w = cardW();
+                if (!inside(mx, my, x, y, w, 68)) continue;
+                String n = names.get(i);
+                if (inside(mx, my, x, y, 18, 18)) Settings.put("fav." + n, favorite(n) ? "no" : "yes");
+                else if (click.button() == 1 || inside(mx, my, x + w - 18, y, 18, 18))
+                    client.setScreen(new ModuleSettings(this, n));
+                else Modules.toggle(n);
+                return true;
+            }
         }
         return super.mouseClicked(click, doubled);
     }

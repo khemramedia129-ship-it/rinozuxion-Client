@@ -22,12 +22,14 @@ import org.lwjgl.glfw.GLFW;
 public class Rinozuxion implements ClientModInitializer {
     public static double lastReach;
     public static long lastHit;
+    private static double lastX, lastZ;
 
     public static Identifier id(String path) { return Identifier.of("rinozuxion", path); }
 
     @Override
     public void onInitializeClient() {
         Modules.load();
+        Cosmetics.register();
         KeyBinding.Category category = KeyBinding.Category.create(id("main"));
         KeyBinding menu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rinozuxion.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
@@ -41,6 +43,8 @@ public class Rinozuxion implements ClientModInitializer {
                 Vec3d near = new Vec3d(MathHelper.clamp(eye.x, b.minX, b.maxX),
                         MathHelper.clamp(eye.y, b.minY, b.maxY), MathHelper.clamp(eye.z, b.minZ, b.maxZ));
                 lastReach = eye.distanceTo(near);
+                if (System.currentTimeMillis() - lastHit > 3000) Hud.combo = 0;
+                Hud.combo++;
                 lastHit = System.currentTimeMillis();
             }
             return ActionResult.PASS;
@@ -55,6 +59,12 @@ public class Rinozuxion implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player != null) {
+                Hud.speed = Math.hypot(client.player.getX() - lastX, client.player.getZ() - lastZ) * 20;
+                lastX = client.player.getX();
+                lastZ = client.player.getZ();
+                if (client.player.hurtTime > 0 || System.currentTimeMillis() - lastHit > 3000) Hud.combo = 0;
+            }
             while (menu.wasPressed()) client.setScreen(new ModuleScreen(null));
             if (client.currentScreen instanceof TitleScreen && client.getOverlay() == null && !Settings.vanillaMenu()) {
                 client.setScreen(new MainMenu());

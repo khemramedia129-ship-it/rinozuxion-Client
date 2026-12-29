@@ -76,6 +76,13 @@ public final class Settings {
         save();
     }
 
+    static String value(String key, String def) { return SAVED.getOrDefault(key, def); }
+
+    static void put(String key, String value) {
+        SAVED.put(key, value);
+        save();
+    }
+
     static boolean vanillaMenu() { return "true".equals(SAVED.get("menu.vanilla")); }
 
     static void setVanillaMenu(boolean vanilla) {

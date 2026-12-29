@@ -16,6 +16,8 @@ public class ModuleSettings extends Screen {
         this.module = module;
     }
 
+    private final long opened = System.currentTimeMillis();
+
     private int left() { return width / 2 - 110; }
     private int top() { return Math.max(2, (height - (26 + Settings.options(module).size() * 18 + 26)) / 2); }
     private int rowY(int i) { return top() + 26 + i * 18; }
@@ -34,6 +36,12 @@ public class ModuleSettings extends Screen {
     public void render(DrawContext g, int mx, int my, float delta) {
         super.render(g, mx, my, delta);
         int x = left(), y = top();
+        // Pop open: grow from the centre with a slight overshoot.
+        float t = Math.min(1, (System.currentTimeMillis() - opened) / 220f) - 1;
+        float pop = 0.7f + 0.3f * (1 + 2.7f * t * t * t + 1.7f * t * t);
+        g.getMatrices().pushMatrix();
+        g.getMatrices().translate(width / 2f * (1 - pop), height / 2f * (1 - pop));
+        g.getMatrices().scale(pop, pop);
         g.fill(x - 6, y, x + 226, footer() + 22, 0xF0101A20);
         g.fill(x - 6, y + 22, x + 226, y + 23, Hud.ACCENT);
         g.drawTextWithShadow(textRenderer, module.toUpperCase(), x, y + 8, Hud.GOLD);
@@ -51,6 +59,7 @@ public class ModuleSettings extends Screen {
         }
         button(g, "RESET", x, mx, my);
         button(g, "BACK", x + 114, mx, my);
+        g.getMatrices().popMatrix();
 
         // Live preview beside the panel when there is room for it.
         if (client.player != null && width >= 460) Hud.draw(g, client, module, 8, 8, true);

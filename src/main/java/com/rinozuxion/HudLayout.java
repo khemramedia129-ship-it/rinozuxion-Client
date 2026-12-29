@@ -28,6 +28,9 @@ public final class HudLayout {
             case "Reach Display" -> new int[]{6, 70};
             case "Keystrokes" -> new int[]{6, 90};
             case "Toggle Sprint" -> new int[]{6, screenH - 20};
+            case "Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter", "Session Time", "Held Item", "Combo", "Potion HUD" ->
+                    new int[]{screenW - 110, 6 + 16 * java.util.List.of("Clock", "Memory", "Speed", "Direction", "Biome",
+                            "Day Counter", "Session Time", "Held Item", "Combo", "Potion HUD").indexOf(name)};
             default -> new int[]{screenW - 48, screenH / 2 - 40};
         };
         return new int[]{Math.min(d[0], freeW), Math.min(d[1], freeH)};

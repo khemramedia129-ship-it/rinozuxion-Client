@@ -13,6 +13,9 @@ public final class Modules {
         for (String n : new String[]{"FPS", "CPS", "Ping", "Coordinates", "Reach Display", "Keystrokes", "Armor Status"})
             ALL.put(n, true);
         ALL.put("Toggle Sprint", false);
+        for (String n : new String[]{"Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter",
+                "Session Time", "Held Item", "Combo", "Potion HUD"})
+            ALL.put(n, false);
     }
 
     private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("rinozuxion.txt"); }
