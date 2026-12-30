@@ -8,98 +8,175 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
+import net.minecraft.client.gui.widget.PlayerSkinWidget;
 import net.minecraft.text.Text;
 
-/** The home screen: one picture, with glowing hit areas over the buttons painted on it. */
+/** Modern, centred home screen with frosted cards over a layered landscape. */
 public class MainMenu extends Screen {
-    // Positions are measured on a 592 x 333 version of the picture.
-    private static final float ART_W = 592, ART_H = 333, BUTTON_X = 218.5f, BUTTON_W = 157, BUTTON_H = 23.5f;
-    private static final float[] BUTTON_Y = {165, 195.5f, 225.5f, 255.5f, 285.5f};
+    private static final String[] NAMES = {"Singleplayer", "Multiplayer", "Mods", "Settings", "Quit"};
+    private static final String[] HINTS = {"Jump into your worlds", "Play with friends", "", "", ""};
+    private static final String[] ICONS = {"single", "multi", "mods", "settings", "quit"};
+    private static final String[] ACCENTS = {"Teal", "Purple", "Gold", "Pink", "Red", "Blue", "Rainbow"};
+    private final long opened = System.currentTimeMillis();
 
     public MainMenu() { super(Text.literal("Rinozuxion Client")); }
 
-    // Fit the whole logo and every button on screen, whatever the window shape.
-    private float scale() { return Math.min(width / 508f, height / ART_H); }
-    private float originX() { return (width - ART_W * scale()) / 2; }
-    private float originY() { return (height - ART_H * scale()) / 2; }
+    private int accent() { return Settings.color(Settings.value("menu.accent", "Teal")) & 0xFFFFFF; }
+    // Your character has its own column on the right; the buttons are centred in the rest.
+    private int skinW() { return Math.min(width / 4, (int) (height * 0.34)); }
+    private int total() { return Math.min(340, width - skinW() - 36); }
+    private int left() { return (width - total() - skinW() - 12) / 2; }
+    private int middle() { return left() + total() / 2; }
+    private int skinX() { return left() + total() + 12; }
+    private int top() { return Math.max(84, height / 2 - 24); }
 
-    private int hovered(double mx, double my) {
-        double x = (mx - originX()) / scale(), y = (my - originY()) / scale();
-        for (int i = 0; i < BUTTON_Y.length; i++)
-            if (x >= BUTTON_X && x < BUTTON_X + BUTTON_W && y >= BUTTON_Y[i] && y < BUTTON_Y[i] + BUTTON_H) return i;
-        return -1;
+    /** x, y, width and height of a button. */
+    private int[] box(int i) {
+        if (i < 2) {
+            int w = (total() - 8) / 2;
+            return new int[]{left() + i * (w + 8), top(), w, 64};
+        }
+        int w = (total() - 16) / 3;
+        return new int[]{left() + (i - 2) * (w + 8), top() + 72, w, 30};
     }
 
-    private boolean onVanilla(double mx, double my) { return mx >= width - 92 && mx < width - 8 && my >= 8 && my < 24; }
+    private static boolean inside(double mx, double my, int[] b) {
+        return mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3];
+    }
+
+    private void layer(DrawContext g, String name, float shiftX, float shiftY) {
+        float scale = Math.max((width + 32) / 1920f, (height + 20) / 1080f);
+        g.getMatrices().pushMatrix();
+        g.getMatrices().translate((width - 1920 * scale) / 2 + shiftX, (height - 1080 * scale) / 2 + shiftY);
+        g.getMatrices().scale(scale, scale);
+        g.drawTexture(RenderPipelines.GUI_TEXTURED, Rinozuxion.id("textures/" + name + ".png"),
+                0, 0, 0, 0, 1920, 1080, 1920, 1080);
+        g.getMatrices().popMatrix();
+    }
+
+    @Override
+    protected void init() {
+        int w = skinW(), h = w * 2;
+        PlayerSkinWidget skin = new PlayerSkinWidget(w, h, client.getLoadedEntityModels(),
+                client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false));
+        skin.setPosition(skinX(), top() + 102 - h);
+        addDrawableChild(skin);
+    }
 
     @Override
     public void renderBackground(DrawContext g, int mx, int my, float delta) {
-        g.fill(0, 0, width, height, 0xFF050B18);
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate(originX(), originY());
-        g.getMatrices().scale(scale(), scale());
-        g.drawTexture(RenderPipelines.GUI_TEXTURED, Rinozuxion.id("textures/home.png"),
-                0, 0, 0, 0, 592, 333, 1776, 999, 1776, 999);
-        g.getMatrices().popMatrix();
+        float px = (mx - width / 2f) / Math.max(1, width), py = (my - height / 2f) / Math.max(1, height);
+        long now = System.currentTimeMillis();
+        layer(g, "sky", -px * 4, -py * 2);
+        layer(g, "mid", -px * 10, -py * 4);
+        layer(g, "front", -px * 22, -py * 7);
+        // Soft glowing dust.
+        for (int i = 0; i < 28; i++) {
+            float t = ((now / (14000f + i * 260)) + i * 0.618f) % 1;
+            int x = (int) ((i * 131.7 % width) + Math.sin(now / 1500.0 + i) * 14);
+            int y = (int) (height * (1 - t));
+            int size = 2 + i % 3;
+            UI.image(g, "circle", x, y, size, size, ((int) (110 * Math.sin(Math.PI * t)) << 24) | accent());
+        }
     }
 
     @Override
     public void render(DrawContext g, int mx, int my, float delta) {
-        super.render(g, mx, my, delta);
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate(originX(), originY());
-        g.getMatrices().scale(scale(), scale());
-        int hover = hovered(mx, my);
-        float pulse = 0.85f + 0.15f * (float) Math.sin(System.currentTimeMillis() / 220.0);
-        for (int i = 0; i < BUTTON_Y.length; i++) {
-            float glow = Anim.to("home:" + i, i == hover ? 1 : 0);
-            if (glow < 0.02f) continue;
-            g.getMatrices().pushMatrix();
-            g.getMatrices().translate(BUTTON_X, BUTTON_Y[i]);
-            int w = Math.round(BUTTON_W), h = Math.round(BUTTON_H);
-            // Soft halo: rings that get fainter the further they are from the button.
-            for (int r = 7; r >= 1; r--) ring(g, -r, -r, w + 2 * r, h + 2 * r, alpha(glow * pulse * (8 - r) / 14f));
-            ring(g, 0, 0, w, h, alpha(glow));
-            g.fill(1, 1, w - 1, h - 1, alpha(glow * 0.16f));
-            g.getMatrices().popMatrix();
-        }
-        g.getMatrices().popMatrix();
+        long now = System.currentTimeMillis();
+        int accent = accent();
 
-        g.fill(width - 92, 8, width - 8, 24, 0xB0000000);
-        g.drawTextWithShadow(textRenderer, "VANILLA MENU", width - 50 - textRenderer.getWidth("VANILLA MENU") / 2, 12,
-                onVanilla(mx, my) ? Hud.ACCENT : 0xFFFFFFFF);
+        // A soft glow under your character, drawn first so the feet stand on it.
+        UI.shadow(g, skinX() + 6, top() + 98, skinW() - 12, 6, 10, 0xD0000000 | accent);
+        super.render(g, mx, my, delta);
+
+        // Title fades and settles in.
+        float in = Math.clamp((now - opened) / 500f, 0f, 1f);
+        int alpha = Math.max(8, (int) (255 * in));
+        Text title = UI.big("Rinozuxion");
+        float scale = Math.min(1, total() / (float) Math.max(1, textRenderer.getWidth(title)));
+        g.getMatrices().pushMatrix();
+        g.getMatrices().translate(middle() - textRenderer.getWidth(title) * scale / 2, top() - 62 + 8 * (1 - in));
+        g.getMatrices().scale(scale, scale);
+        g.drawText(textRenderer, title, 0, 0, (alpha << 24) | 0xFFFFFF, false);
+        g.getMatrices().popMatrix();
+        String sub = "C  L  I  E  N  T";
+        UI.text(g, sub, middle() - UI.width(sub) / 2, top() - 22, (alpha << 24) | accent);
+
+        for (int i = 0; i < NAMES.length; i++) button(g, i, mx, my, now, accent);
+
+        chip(g, "Vanilla menu", width - 90, 10, 80, mx, my);
+        chip(g, "Accent", width - 150, 10, 54, mx, my);
+        String user = client.getSession().getUsername();
+        UI.round(g, 10, 10, UI.width(user) + 26, 18, 9, 0x70101425);
+        UI.image(g, "circle", 16, 15, 7, 7, 0xFF44E08A);
+        UI.text(g, user, 27, 14, 0xFFFFFFFF);
+        String footer = "Rinozuxion 1.2  •  Fabric 1.21.11";
+        UI.text(g, footer, width / 2 - UI.width(footer) / 2, height - 14, 0x99FFFFFF);
     }
 
-    private static int alpha(float a) { return (Math.round(Math.min(1, a) * 255) << 24) | 0x2FF0FF; }
+    private void button(DrawContext g, int i, int mx, int my, long now, int accent) {
+        int[] b = box(i);
+        float in = Math.clamp((now - opened - 100 - i * 70) / 400f, 0f, 1f);
+        float ease = 1 - (1 - in) * (1 - in) * (1 - in);
+        if (ease <= 0) return;
+        float h = Anim.to("menu:" + i, inside(mx, my, b) ? 1 : 0);
+        int x = b[0], y = b[1] + Math.round(24 * (1 - ease) - 3 * h), w = b[2], height = b[3];
+        int a = Math.round(255 * ease);
 
-    private static void ring(DrawContext g, int x, int y, int w, int h, int color) {
-        g.fill(x + 2, y, x + w - 2, y + 1, color);
-        g.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
-        g.fill(x, y + 2, x + 1, y + h - 2, color);
-        g.fill(x + w - 1, y + 2, x + w, y + h - 2, color);
-        g.fill(x + 1, y + 1, x + 2, y + 2, color);
-        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, color);
-        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, color);
-        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
+        UI.shadow(g, x, y + 4, w, height, 10, ((int) (110 * ease) << 24));
+        if (h > 0.02f) UI.shadow(g, x, y, w, height, 14, ((int) (170 * h) << 24) | accent);
+        // A thin light border with a frosted fill inside it.
+        UI.round(g, x, y, w, height, 10, ((int) ((36 + 120 * h) * ease) << 24) | (h > 0.5f ? accent : 0xFFFFFF));
+        UI.round(g, x + 1, y + 1, w - 2, height - 2, 9, ((int) (205 * ease) << 24) | 0x11152B);
+        if (h > 0.02f) UI.round(g, x + 1, y + 1, w - 2, height - 2, 9, ((int) (46 * h) << 24) | accent);
+
+        int white = (Math.max(8, a) << 24) | 0xFFFFFF;
+        if (i < 2) {
+            UI.round(g, x + 10, y + 10, 24, 24, 8, (Math.round(a * 0.22f) << 24) | accent);
+            UI.image(g, ICONS[i], x + 14, y + 14, 16, 16, (a << 24) | accent);
+            UI.text(g, NAMES[i], x + 10, y + 39, white);
+            UI.text(g, UI.trim(HINTS[i], w - 14), x + 10, y + 50, (Math.max(8, a * 2 / 3) << 24) | 0xAEB7D4);
+            UI.text(g, "›", x + w - 16 + Math.round(3 * h), y + 14, white);
+        } else {
+            int content = 14 + 6 + UI.width(NAMES[i]);
+            int start = x + (w - content) / 2;
+            UI.image(g, ICONS[i], start, y + 8, 14, 14, white);
+            UI.text(g, NAMES[i], start + 20, y + 11, white);
+        }
+    }
+
+    private void chip(DrawContext g, String s, int x, int y, int w, int mx, int my) {
+        boolean hover = inside(mx, my, new int[]{x, y, w, 18});
+        UI.round(g, x, y, w, 18, 9, hover ? 0xC0000000 | accent() : 0x70101425);
+        UI.text(g, s, x + (w - UI.width(s)) / 2, y + 4, 0xFFFFFFFF);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (click.button() != 0) return super.mouseClicked(click, doubled);
-        if (onVanilla(click.x(), click.y())) {
+        double mx = click.x(), my = click.y();
+        if (inside(mx, my, new int[]{width - 90, 10, 80, 18})) {
             Settings.setVanillaMenu(true);
             client.setScreen(new TitleScreen());
             return true;
         }
-        switch (hovered(click.x(), click.y())) {
-            case 0 -> client.setScreen(new SelectWorldScreen(this));
-            case 1 -> client.setScreen(new MultiplayerScreen(this));
-            case 2 -> client.setScreen(new ModuleScreen(this));
-            case 3 -> client.setScreen(new OptionsScreen(this, client.options));
-            case 4 -> client.scheduleStop();
-            default -> { return super.mouseClicked(click, doubled); }
+        if (inside(mx, my, new int[]{width - 150, 10, 54, 18})) {
+            int i = java.util.List.of(ACCENTS).indexOf(Settings.value("menu.accent", "Teal"));
+            Settings.put("menu.accent", ACCENTS[(i + 1) % ACCENTS.length]);
+            return true;
         }
-        return true;
+        for (int i = 0; i < NAMES.length; i++) {
+            if (!inside(mx, my, box(i))) continue;
+            switch (i) {
+                case 0 -> client.setScreen(new SelectWorldScreen(this));
+                case 1 -> client.setScreen(new MultiplayerScreen(this));
+                case 2 -> client.setScreen(new ModuleScreen(this));
+                case 3 -> client.setScreen(new OptionsScreen(this, client.options));
+                default -> client.scheduleStop();
+            }
+            return true;
+        }
+        return super.mouseClicked(click, doubled);
     }
 
     @Override

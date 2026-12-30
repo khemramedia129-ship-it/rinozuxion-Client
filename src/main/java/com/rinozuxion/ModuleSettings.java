@@ -29,7 +29,7 @@ public class ModuleSettings extends Screen {
 
     private void button(DrawContext g, String s, int x, int mx, int my) {
         g.fill(x, footer(), x + 106, footer() + 18, inside(mx, my, x, footer(), 106, 18) ? 0xFF2FB39C : 0xFF1C8F7C);
-        g.drawTextWithShadow(textRenderer, s, x + 53 - textRenderer.getWidth(s) / 2, footer() + 5, Hud.WHITE);
+        UI.text(g, s, x + 53 - UI.width(s) / 2, footer() + 5, Hud.WHITE);
     }
 
     @Override
@@ -44,7 +44,7 @@ public class ModuleSettings extends Screen {
         g.getMatrices().scale(pop, pop);
         g.fill(x - 6, y, x + 226, footer() + 22, 0xF0101A20);
         g.fill(x - 6, y + 22, x + 226, y + 23, Hud.ACCENT);
-        g.drawTextWithShadow(textRenderer, module.toUpperCase(), x, y + 8, Hud.GOLD);
+        UI.text(g, module.toUpperCase(), x, y + 8, Hud.GOLD);
 
         List<Settings.Option> options = Settings.options(module);
         for (int i = 0; i < options.size(); i++) {
@@ -52,10 +52,10 @@ public class ModuleSettings extends Screen {
             String value = Settings.get(module, o.key());
             int ry = rowY(i);
             g.fill(x, ry, x + 220, ry + 16, inside(mx, my, x, ry, 220, 16) ? 0xFF244049 : 0xFF182830);
-            g.drawTextWithShadow(textRenderer, o.title(), x + 6, ry + 4, Hud.WHITE);
+            UI.text(g, o.title(), x + 6, ry + 4, Hud.WHITE);
             int color = o.key().equals("text") || o.key().equals("accent") ? Settings.color(value) : Hud.ACCENT;
             String shown = "< " + value + " >";
-            g.drawTextWithShadow(textRenderer, shown, x + 214 - textRenderer.getWidth(shown), ry + 4, color);
+            UI.text(g, shown, x + 214 - UI.width(shown), ry + 4, color);
         }
         button(g, "RESET", x, mx, my);
         button(g, "BACK", x + 114, mx, my);

@@ -91,15 +91,11 @@ public class ModuleScreen extends Screen {
     }
 
     static void round(DrawContext g, int x, int y, int w, int h, int color) {
-        g.fill(x + 3, y, x + w - 3, y + 1, color);
-        g.fill(x + 1, y + 1, x + w - 1, y + 3, color);
-        g.fill(x, y + 3, x + w, y + h - 3, color);
-        g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, color);
-        g.fill(x + 3, y + h - 1, x + w - 3, y + h, color);
+        UI.round(g, x, y, w, h, 7, color);
     }
 
     private void center(DrawContext g, String s, int cx, int y, int color) {
-        g.drawTextWithShadow(textRenderer, s, cx - textRenderer.getWidth(s) / 2, y, color);
+        UI.text(g, s, cx - UI.width(s) / 2, y, color);
     }
 
     @Override
@@ -109,19 +105,19 @@ public class ModuleScreen extends Screen {
         g.getMatrices().translate(0, t * t * 30);
 
         round(g, px(), py(), 76, ph(), DARK);
-        g.drawTextWithShadow(textRenderer, "X", px() + 12, py() + 10, GREY);
+        UI.text(g, "X", px() + 12, py() + 10, GREY);
         String[] side = {"Modules", "Cosmetics", "Social", Settings.vanillaMenu() ? "Vanilla menu" : "Client menu", "Edit HUD"};
         for (int i = 0; i < side.length; i++) {
             int y = sideY(i);
             boolean active = i == (cosmetics ? 1 : 0);
             if (active || inside(mx, my, px() + 4, y, 68, 20)) round(g, px() + 4, y, 68, 20, 0xFF1D2128);
             if (active) g.fill(px() + 5, y + 4, px() + 7, y + 16, BRIGHT);
-            g.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(side[i], 64), px() + 10, y + 6, active ? Hud.WHITE : GREY);
+            UI.text(g, UI.trim(side[i], 64), px() + 10, y + 6, active ? Hud.WHITE : GREY);
         }
 
         round(g, mx0(), py(), mw(), ph(), BODY);
-        g.drawTextWithShadow(textRenderer, cosmetics ? "Cosmetics" : "Modules", mx0() + 10, py() + 7, Hud.WHITE);
-        g.drawTextWithShadow(textRenderer, "Rinozuxion Client", mx0() + 10, py() + 18, GREY);
+        UI.text(g, cosmetics ? "Cosmetics" : "Modules", mx0() + 10, py() + 7, Hud.WHITE);
+        UI.text(g, "Rinozuxion Client", mx0() + 10, py() + 18, GREY);
         if (cosmetics) renderCosmetics(g, mx, my);
         else renderModules(g, mx, my);
         super.render(g, mx, my, delta);
@@ -148,10 +144,10 @@ public class ModuleScreen extends Screen {
             boolean on = Modules.on(n), hover = inside(mx, my, x, y, w, 68);
             float a = Anim.to("card:" + n, on ? 1 : 0);
             round(g, x, y, w, 68, on ? BLUE : hover ? 0xFF1D2128 : 0xFF15181E);
-            g.drawTextWithShadow(textRenderer, favorite(n) ? "♥" : "♡", x + 5, y + 5, favorite(n) ? 0xFFFF5C7A : Hud.WHITE);
-            g.drawTextWithShadow(textRenderer, "⚙", x + w - 12, y + 5, Hud.WHITE);
+            UI.text(g, favorite(n) ? "♥" : "♡", x + 5, y + 5, favorite(n) ? 0xFFFF5C7A : Hud.WHITE);
+            UI.text(g, "⚙", x + w - 12, y + 5, Hud.WHITE);
             g.drawItem(new ItemStack(ICONS.get(n)), x + w / 2 - 8, y + 10 - (hover ? 2 : 0));
-            center(g, textRenderer.trimToWidth(n, w - 6), x + w / 2, y + 33, Hud.WHITE);
+            center(g, UI.trim(n, w - 6), x + w / 2, y + 33, Hud.WHITE);
             int bw = 46 + Math.round(8 * a);
             round(g, x + (w - bw) / 2, y + 48, bw, 14, on ? BRIGHT : 0xFF262A32);
             center(g, on ? "Enabled" : "Disabled", x + w / 2, y + 51, on ? Hud.WHITE : GREY);
@@ -173,16 +169,16 @@ public class ModuleScreen extends Screen {
             g.drawItem(new ItemStack(icons[i]), hatX(i) + w / 2 - 8, py() + 44);
             center(g, Cosmetics.HATS[i], hatX(i) + w / 2, py() + 70, Hud.WHITE);
         }
-        g.drawTextWithShadow(textRenderer, "Hat color", mx0() + 10, py() + 100, Hud.WHITE);
+        UI.text(g, "Hat color", mx0() + 10, py() + 100, Hud.WHITE);
         for (int i = 0; i < Settings.COLORS.length; i++) {
             boolean on = Settings.value("cos.color", "Red").equals(Settings.COLORS[i]);
             int x = mx0() + 10 + i * 20;
             if (on) round(g, x - 2, py() + 112, 20, 20, Hud.WHITE);
             round(g, x, py() + 114, 16, 16, Settings.color(Settings.COLORS[i]));
         }
-        g.drawTextWithShadow(textRenderer, "Press F5 in a world to see your hat.", mx0() + 10, py() + 142, GREY);
-        g.drawTextWithShadow(textRenderer, "Only you can see it.", mx0() + 10, py() + 154, GREY);
-        g.drawTextWithShadow(textRenderer, "Cape (click again to remove)", mx0() + 10, py() + 170, Hud.WHITE);
+        UI.text(g, "Press F5 in a world to see your hat.", mx0() + 10, py() + 142, GREY);
+        UI.text(g, "Only you can see it.", mx0() + 10, py() + 154, GREY);
+        UI.text(g, "Cape (click again to remove)", mx0() + 10, py() + 170, Hud.WHITE);
         for (int i = 0; i < Settings.COLORS.length; i++) {
             int x = mx0() + 10 + i * 20;
             if (Settings.value("cos.cape", "None").equals(Settings.COLORS[i])) round(g, x - 2, py() + 182, 20, 20, Hud.WHITE);
