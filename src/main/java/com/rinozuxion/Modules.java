@@ -16,6 +16,9 @@ public final class Modules {
         for (String n : new String[]{"Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter",
                 "Session Time", "Held Item", "Combo", "Potion HUD"})
             ALL.put(n, false);
+        for (String n : new String[]{"Fullbright", "Color Filter", "Custom Hotbar", "Damage Indicators",
+                "Hit Particles", "Friend Notifications", "Chat Formatting"})
+            ALL.put(n, false);
         for (String n : new String[]{"Potion Status", "Crosshair", "Zoom", "FPS Optimizer", "Entity Culling", "Particle Reduction",
                 "Animation Optimizer", "Chunk Display", "Memory Monitor", "Performance Graph"})
             ALL.put(n, false);

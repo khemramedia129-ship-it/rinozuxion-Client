@@ -27,6 +27,10 @@ public class ModuleScreen extends Screen {
             Map.entry("Biome", Items.GRASS_BLOCK), Map.entry("Day Counter", Items.SUNFLOWER),
             Map.entry("Session Time", Items.REPEATER), Map.entry("Held Item", Items.BUNDLE),
             Map.entry("Combo", Items.IRON_SWORD),
+            Map.entry("Fullbright", Items.TORCH), Map.entry("Color Filter", Items.PINK_DYE),
+            Map.entry("Custom Hotbar", Items.ITEM_FRAME), Map.entry("Damage Indicators", Items.REDSTONE_TORCH),
+            Map.entry("Hit Particles", Items.BLAZE_POWDER), Map.entry("Friend Notifications", Items.BELL),
+            Map.entry("Chat Formatting", Items.WRITABLE_BOOK),
             Map.entry("Potion Status", Items.BREWING_STAND), Map.entry("Crosshair", Items.TARGET),
             Map.entry("Zoom", Items.ENDER_EYE), Map.entry("FPS Optimizer", Items.FIREWORK_ROCKET),
             Map.entry("Entity Culling", Items.ZOMBIE_HEAD), Map.entry("Particle Reduction", Items.GUNPOWDER),
@@ -106,7 +110,7 @@ public class ModuleScreen extends Screen {
 
         round(g, px(), py(), 76, ph(), DARK);
         g.drawTextWithShadow(textRenderer, "X", px() + 12, py() + 10, GREY);
-        String[] side = {"Modules", "Cosmetics", Settings.vanillaMenu() ? "Vanilla menu" : "Client menu", "Edit HUD"};
+        String[] side = {"Modules", "Cosmetics", "Social", Settings.vanillaMenu() ? "Vanilla menu" : "Client menu", "Edit HUD"};
         for (int i = 0; i < side.length; i++) {
             int y = sideY(i);
             boolean active = i == (cosmetics ? 1 : 0);
@@ -124,7 +128,7 @@ public class ModuleScreen extends Screen {
         g.getMatrices().popMatrix();
     }
 
-    private int sideY(int i) { return i == 3 ? py() + ph() - 26 : py() + 30 + i * 24; }
+    private int sideY(int i) { return i == 4 ? py() + ph() - 26 : py() + 30 + i * 24; }
     private int tabW() { return (mw() - 8) / TABS.length; }
 
     private void renderModules(DrawContext g, int mx, int my) {
@@ -178,6 +182,12 @@ public class ModuleScreen extends Screen {
         }
         g.drawTextWithShadow(textRenderer, "Press F5 in a world to see your hat.", mx0() + 10, py() + 142, GREY);
         g.drawTextWithShadow(textRenderer, "Only you can see it.", mx0() + 10, py() + 154, GREY);
+        g.drawTextWithShadow(textRenderer, "Cape (click again to remove)", mx0() + 10, py() + 170, Hud.WHITE);
+        for (int i = 0; i < Settings.COLORS.length; i++) {
+            int x = mx0() + 10 + i * 20;
+            if (Settings.value("cos.cape", "None").equals(Settings.COLORS[i])) round(g, x - 2, py() + 182, 20, 20, Hud.WHITE);
+            round(g, x, py() + 184, 16, 16, Settings.color(Settings.COLORS[i]));
+        }
     }
 
     @Override
@@ -191,12 +201,14 @@ public class ModuleScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
         if (inside(mx, my, px() + 6, py() + 4, 20, 20)) { close(); return true; }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             if (!inside(mx, my, px() + 4, sideY(i), 68, 20)) continue;
             if (i < 2) {
                 cosmetics = i == 1;
                 search.visible = !cosmetics;
             } else if (i == 2) {
+                client.setScreen(new FriendsScreen(this));
+            } else if (i == 3) {
                 Settings.setVanillaMenu(!Settings.vanillaMenu());
                 if (client.player == null) client.setScreen(new TitleScreen());
             } else if (client.player != null) {
@@ -213,6 +225,12 @@ public class ModuleScreen extends Screen {
             for (int i = 0; i < Settings.COLORS.length; i++)
                 if (inside(mx, my, mx0() + 10 + i * 20, py() + 114, 16, 16)) {
                     Settings.put("cos.color", Settings.COLORS[i]);
+                    return true;
+                }
+            for (int i = 0; i < Settings.COLORS.length; i++)
+                if (inside(mx, my, mx0() + 10 + i * 20, py() + 184, 16, 16)) {
+                    String c = Settings.COLORS[i];
+                    Settings.put("cos.cape", Settings.value("cos.cape", "None").equals(c) ? "None" : c);
                     return true;
                 }
             return false;

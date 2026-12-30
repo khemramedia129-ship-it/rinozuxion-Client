@@ -2,6 +2,6 @@
   "required": true,
   "package": "com.rinozuxion.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ZoomMixin", "CullingMixin", "ParticleMixin", "AnimationMixin"],
+  "client": ["ZoomMixin", "CullingMixin", "ParticleMixin", "AnimationMixin", "ChatMixin"],
   "injectors": { "defaultRequire": 0 }
 }

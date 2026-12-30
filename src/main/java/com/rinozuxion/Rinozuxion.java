@@ -31,6 +31,7 @@ public class Rinozuxion implements ClientModInitializer {
     public void onInitializeClient() {
         Modules.load();
         Cosmetics.register();
+        Extras.register();
         KeyBinding.Category category = KeyBinding.Category.create(id("main"));
         KeyBinding menu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rinozuxion.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
@@ -74,6 +75,8 @@ public class Rinozuxion implements ClientModInitializer {
                 if (client.player.hurtTime > 0 || System.currentTimeMillis() - lastHit > Settings.get("Combo", "reset").charAt(0) % 48 * 1000L) Hud.combo = 0;
             }
             Perf.tick(client);
+            Extras.tick(client);
+            Friends.tick(client);
             while (menu.wasPressed()) client.setScreen(new ModuleScreen(null));
             if (client.currentScreen instanceof TitleScreen && client.getOverlay() == null && !Settings.vanillaMenu()) {
                 client.setScreen(new MainMenu());

@@ -48,7 +48,25 @@ public final class Settings {
                 list.add(opt("remove", "Remove", "50%", "25%", "50%", "75%", "100%"));
                 return list;
             }
-            case "FPS Optimizer", "Animation Optimizer" -> { return list; }
+            case "FPS Optimizer", "Animation Optimizer", "Fullbright", "Friend Notifications" -> { return list; }
+            case "Chat Formatting" -> {
+                list.add(opt("time", "Timestamps", "On", YES_NO));
+                list.add(opt("friends", "Mark friends", "On", YES_NO));
+                return list;
+            }
+            case "Color Filter" -> {
+                list.add(opt("color", "Color", "Gold", COLORS));
+                list.add(opt("strength", "Strength", "10%", "5%", "10%", "20%", "30%"));
+                return list;
+            }
+            case "Custom Hotbar", "Damage Indicators" -> {
+                list.add(opt("color", "Color", module.equals("Custom Hotbar") ? "Teal" : "Red", COLORS));
+                return list;
+            }
+            case "Hit Particles" -> {
+                list.add(opt("type", "Particle", "Crit", "Crit", "Magic", "Hearts", "Flame"));
+                return list;
+            }
             default -> {}
         }
         list.add(opt("text", "Text color", "White", COLORS));
