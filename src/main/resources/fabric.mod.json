@@ -6,6 +6,18 @@
   "description": "A fair-play HUD client.",
   "icon": "assets/rinozuxion/icon.png",
   "environment": "client",
-  "entrypoints": { "client": ["com.rinozuxion.Rinozuxion"] },
-  "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
+  "entrypoints": {
+    "client": [
+      "com.rinozuxion.Rinozuxion"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "rinozuxion.mixins.json"
+  ]
 }

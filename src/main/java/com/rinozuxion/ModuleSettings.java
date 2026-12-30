@@ -62,7 +62,7 @@ public class ModuleSettings extends Screen {
         g.getMatrices().popMatrix();
 
         // Live preview beside the panel when there is room for it.
-        if (client.player != null && width >= 460) Hud.draw(g, client, module, 8, 8, true);
+        if (client.player != null && width >= 460 && java.util.List.of(Hud.ELEMENTS).contains(module)) Hud.draw(g, client, module, 8, 8, true);
     }
 
     @Override

@@ -16,6 +16,9 @@ public final class Modules {
         for (String n : new String[]{"Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter",
                 "Session Time", "Held Item", "Combo", "Potion HUD"})
             ALL.put(n, false);
+        for (String n : new String[]{"Potion Status", "Crosshair", "Zoom", "FPS Optimizer", "Entity Culling", "Particle Reduction",
+                "Animation Optimizer", "Chunk Display", "Memory Monitor", "Performance Graph"})
+            ALL.put(n, false);
     }
 
     private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("rinozuxion.txt"); }

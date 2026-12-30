@@ -31,6 +31,10 @@ public final class HudLayout {
             case "Clock", "Memory", "Speed", "Direction", "Biome", "Day Counter", "Session Time", "Held Item", "Combo", "Potion HUD" ->
                     new int[]{screenW - 110, 6 + 16 * java.util.List.of("Clock", "Memory", "Speed", "Direction", "Biome",
                             "Day Counter", "Session Time", "Held Item", "Combo", "Potion HUD").indexOf(name)};
+            case "Potion Status" -> new int[]{screenW / 2 - 40, 6};
+            case "Chunk Display" -> new int[]{120, 6};
+            case "Memory Monitor" -> new int[]{120, 24};
+            case "Performance Graph" -> new int[]{120, 52};
             default -> new int[]{screenW - 48, screenH / 2 - 40};
         };
         return new int[]{Math.min(d[0], freeW), Math.min(d[1], freeH)};

@@ -13,7 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 public class ModuleScreen extends Screen {
-    private static final String[] TABS = {"ALL", "PVP", "PLAYER", "INFO", "FAVORITES"};
+    private static final String[] TABS = {"ALL", "PVP", "PLAYER", "INFO", "PERF", "FAV"};
+    private static final List<String> PERF = List.of("FPS Optimizer", "Entity Culling", "Particle Reduction",
+            "Animation Optimizer", "Chunk Display", "Memory Monitor", "Performance Graph", "Memory");
     private static final List<String> PVP = List.of("CPS", "Reach Display", "Keystrokes", "Armor Status", "Combo", "Potion HUD");
     private static final List<String> PLAYER = List.of("Coordinates", "Toggle Sprint", "Speed", "Direction", "Biome", "Held Item");
     private static final Map<String, Item> ICONS = Map.ofEntries(
@@ -24,7 +26,12 @@ public class ModuleScreen extends Screen {
             Map.entry("Memory", Items.REDSTONE), Map.entry("Speed", Items.SUGAR), Map.entry("Direction", Items.COMPASS),
             Map.entry("Biome", Items.GRASS_BLOCK), Map.entry("Day Counter", Items.SUNFLOWER),
             Map.entry("Session Time", Items.REPEATER), Map.entry("Held Item", Items.BUNDLE),
-            Map.entry("Combo", Items.IRON_SWORD), Map.entry("Potion HUD", Items.POTION));
+            Map.entry("Combo", Items.IRON_SWORD),
+            Map.entry("Potion Status", Items.BREWING_STAND), Map.entry("Crosshair", Items.TARGET),
+            Map.entry("Zoom", Items.ENDER_EYE), Map.entry("FPS Optimizer", Items.FIREWORK_ROCKET),
+            Map.entry("Entity Culling", Items.ZOMBIE_HEAD), Map.entry("Particle Reduction", Items.GUNPOWDER),
+            Map.entry("Animation Optimizer", Items.PAINTING), Map.entry("Chunk Display", Items.MAP),
+            Map.entry("Memory Monitor", Items.COMPARATOR), Map.entry("Performance Graph", Items.GLOWSTONE_DUST), Map.entry("Potion HUD", Items.POTION));
     static final int BLUE = 0xFF0A6FBE, BRIGHT = 0xFF0C9BFF, DARK = 0xFF101217, BODY = 0xF5272A30, GREY = 0xFF9AA3AD;
 
     private final Screen parent;
@@ -66,8 +73,9 @@ public class ModuleScreen extends Screen {
                 .filter(n -> switch (tab) {
                     case 1 -> PVP.contains(n);
                     case 2 -> PLAYER.contains(n);
-                    case 3 -> !PVP.contains(n) && !PLAYER.contains(n);
-                    case 4 -> favorite(n);
+                    case 3 -> !PVP.contains(n) && !PLAYER.contains(n) && !PERF.contains(n);
+                    case 4 -> PERF.contains(n);
+                    case 5 -> favorite(n);
                     default -> true;
                 }).toList();
     }
